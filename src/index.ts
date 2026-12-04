@@ -10,8 +10,10 @@
  * the turn in progress end, save what is still waiting, set the Slack status,
  * exit. The status is also set as work starts (src/agent/status.ts).
  *
- * Every POLL_MINUTES the poller runs plain-code tasks: the catch-up on
- * messages the ears missed, and the status heartbeat ("근무 중 · 15:30 확인").
+ * Every POLL_MINUTES the poller runs plain-code tasks: the wake check (a late
+ * poll means the Mac slept: the Slack connection is opened afresh), the
+ * catch-up on messages the ears missed, and the status heartbeat
+ * ("근무 중 · 15:30 확인").
  * The catch-up also runs whenever the Slack connection comes (back) up.
  *
  * Diagnostics (DIAG, docs/diagnostics.md) start first and stop last: they
@@ -21,6 +23,7 @@
 import { resolve } from 'node:path';
 
 import { Poller, type PollTask } from './agent/poller';
+import { wakeCheck } from './agent/wake-check';
 import { shutdownStatus, statusLook, type AgentStatus } from './agent/status';
 import { loadConfig } from './config';
 import { createContainer } from './container';
@@ -98,18 +101,22 @@ await container.listener().start(
 
 /** Proof of life on the Slack status; null when the status is not ours to set. */
 const heartbeat = statusOn ? container.heartbeat() : null;
+const pollIntervalMs = config.pollMinutes * 60_000;
 const pollTasks: PollTask[] = [
+  // First: a poll that came late means the Mac slept — get the ears a fresh
+  // connection before anything else (the catch-up runs again on reconnecting).
+  wakeCheck({ intervalMs: pollIntervalMs, listener: container.listener(), log }),
   ...(catchup ? [{ name: 'catchup', run: () => catchup.run('poll') }] : []),
   ...(heartbeat ? [heartbeat] : []),
 ];
 const poller = new Poller({
   tasks: pollTasks,
-  intervalMs: config.pollMinutes * 60_000,
+  intervalMs: pollIntervalMs,
   usage: container.usage(),
   log,
   diag,
 });
-if (pollTasks.length > 0) poller.start();
+poller.start();
 
 /**
  * Holds every turn until the desk can see and act. Messages heard meanwhile

@@ -18,6 +18,10 @@
  *   events_api, …        → ack `{ envelope_id }`, then handle the payload
  *   disconnect           → Slack is about to close (refresh, server moving); reconnect
  *
+ * `reconnect(reason)` drops the connection from this side and opens a new one
+ * at once — after the machine slept, the old socket may be half-open and never
+ * report a close (the poller's wake check asks for it; CLAUDE.md).
+ *
  * Diagnostics (`diag`) only watch: every frame, ping, close and reconnect is
  * written down, and nothing about when or how the listener connects changes.
  */
@@ -262,12 +266,15 @@ export function createSocketListener({
           lastFrameAgoMs:
             seen.lastFrameAt === undefined ? null : Date.now() - seen.lastFrameAt.getTime(),
         });
-        if (socket === ws) {
+        // A socket already let go of (`reconnect`) closing late starts nothing:
+        // a newer one has taken its place.
+        const current = socket === ws;
+        if (current) {
           socket = undefined;
           live = false;
         }
         if (!greeted) reject(new Error(`slack closed the socket before hello (${closed.code})`));
-        if (!stopped) scheduleReconnect();
+        if (current && !stopped) scheduleReconnect();
       });
     });
   }
@@ -303,6 +310,23 @@ export function createSocketListener({
     },
 
     connected: () => live,
+
+    reconnect(reason) {
+      if (stopped) return;
+      log.info('reconnecting the slack socket', { reason });
+      diag.record('socket.reconnect-requested', { conn: seen.conn, reason });
+      const old = socket;
+      socket = undefined;
+      live = false;
+      // Best effort: a half-open socket may never finish closing, so nothing waits for it.
+      try {
+        old?.close(4000, 'reconnect');
+      } catch {
+        // already closing or closed
+      }
+      delay = reconnectDelayMs;
+      scheduleReconnect();
+    },
 
     stop() {
       stopped = true;

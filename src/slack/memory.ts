@@ -26,13 +26,17 @@ export interface MemoryListener extends SlackListener {
   emit(event: SlackMessageEvent): void;
   /** Drops the line (`connected()` turns false) or brings it back (runs `onConnected`). */
   setConnected(connected: boolean): void;
+  /** Every `reconnect(reason)` asked for, oldest first. */
+  readonly reconnects: string[];
 }
 
 export function createMemoryListener(): MemoryListener {
   let handler: ((event: SlackMessageEvent) => void) | undefined;
   let onConnected: (() => void) | undefined;
   let live = false;
+  const reconnects: string[] = [];
   return {
+    reconnects,
     start(onMessage, connected) {
       handler = onMessage;
       onConnected = connected;
@@ -41,6 +45,11 @@ export function createMemoryListener(): MemoryListener {
       return Promise.resolve();
     },
     connected: () => live,
+    reconnect(reason) {
+      reconnects.push(reason);
+      live = true;
+      onConnected?.();
+    },
     stop() {
       handler = undefined;
       live = false;
