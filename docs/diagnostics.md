@@ -63,18 +63,19 @@ ESLint가 경계를 강제합니다: `src/diag`는 `src/lib`와 validation 파�
 
 ### 소켓 (`src/slack/socket.ts`)
 
-| kind                          | 언제                                            | 필드                                                                                                                                                      |
-| ----------------------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `socket.url-requested`        | `apps.connections.open` 성공·실패               | `conn`, `ok`, `ms`, `error?` — URL은 절대 담지 않음                                                                                                       |
-| `socket.opened`               | WebSocket `open`                                | `conn`, `msSinceRequest`                                                                                                                                  |
-| `socket.hello`                | Slack의 `hello`                                 | `conn`, `numConnections`(1이어도 항상, 없으면 `null`), `helloAfterMs`, `debugHost?`, `approximateConnectionTime?`(Slack이 이 연결을 유지할 예정 시간, 초) |
-| `socket.disconnect-requested` | Slack의 `disconnect` 프레임                     | `conn`, `reason?`, `debugHost?`                                                                                                                           |
-| `socket.error`                | WebSocket `error` 이벤트                        | `conn`, `message`                                                                                                                                         |
-| `socket.closed`               | WebSocket `close`                               | `conn`, `code`, `reason`, `wasClean`, `greeted`(hello를 받았었는지), `livedMs`, `lastFrameAgoMs`(마지막 프레임이 닫힐 때 몇 ms 전이었는지)                |
-| `socket.reconnect-scheduled`  | 재연결 예약                                     | `delayMs`, `attempt`(hello 이후 연속 실패 횟수 + 1)                                                                                                       |
-| `socket.reconnect-failed`     | 재연결 실패                                     | `error`, `nextDelayMs`                                                                                                                                    |
-| `socket.envelope`             | `envelope_id`가 있는 모든 프레임(ack 보낸 직후) | `conn`, `type`, `envelopeId`, `retryAttempt?`, `retryReason?`, `eventId?`, `eventTime?`, `eventType?`, `channel?`, `channelType?`, `ts?`, `subtype?`      |
-| `socket.frame-unreadable`     | JSON이 아니거나 형식이 다른 프레임              | `conn`, `bytes`                                                                                                                                           |
+| kind                          | 언제                                                                  | 필드                                                                                                                                                      |
+| ----------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `socket.url-requested`        | `apps.connections.open` 성공·실패                                     | `conn`, `ok`, `ms`, `error?` — URL은 절대 담지 않음                                                                                                       |
+| `socket.opened`               | WebSocket `open`                                                      | `conn`, `msSinceRequest`                                                                                                                                  |
+| `socket.hello`                | Slack의 `hello`                                                       | `conn`, `numConnections`(1이어도 항상, 없으면 `null`), `helloAfterMs`, `debugHost?`, `approximateConnectionTime?`(Slack이 이 연결을 유지할 예정 시간, 초) |
+| `socket.disconnect-requested` | Slack의 `disconnect` 프레임                                           | `conn`, `reason?`, `debugHost?`                                                                                                                           |
+| `socket.reconnect-requested`  | 이쪽에서 연결을 버리고 새로 엶(폴링의 깨어남 확인, `reason`: `sleep`) | `conn`(버린 연결), `reason`                                                                                                                               |
+| `socket.error`                | WebSocket `error` 이벤트                                              | `conn`, `message`                                                                                                                                         |
+| `socket.closed`               | WebSocket `close`                                                     | `conn`, `code`, `reason`, `wasClean`, `greeted`(hello를 받았었는지), `livedMs`, `lastFrameAgoMs`(마지막 프레임이 닫힐 때 몇 ms 전이었는지)                |
+| `socket.reconnect-scheduled`  | 재연결 예약                                                           | `delayMs`, `attempt`(hello 이후 연속 실패 횟수 + 1)                                                                                                       |
+| `socket.reconnect-failed`     | 재연결 실패                                                           | `error`, `nextDelayMs`                                                                                                                                    |
+| `socket.envelope`             | `envelope_id`가 있는 모든 프레임(ack 보낸 직후)                       | `conn`, `type`, `envelopeId`, `retryAttempt?`, `retryReason?`, `eventId?`, `eventTime?`, `eventType?`, `channel?`, `channelType?`, `ts?`, `subtype?`      |
+| `socket.frame-unreadable`     | JSON이 아니거나 형식이 다른 프레임                                    | `conn`, `bytes`                                                                                                                                           |
 
 - **ping은 기록 한 줄씩 남기지 않습니다**(소음). Bun 1.4.2의 클라이언트 WebSocket은 서버 ping을 `ping` 이벤트로 알려 주고,
   리스너가 있어도 pong은 Bun이 자동으로 보냅니다(`src/slack/socket.diag.test.ts`가 고정). 그래서 ping 수와 마지막 ping 시각은

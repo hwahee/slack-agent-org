@@ -69,6 +69,7 @@ const kinds = {
     reason: s.optional(s.string()),
     debugHost: s.optional(s.string()),
   }),
+  'socket.reconnect-requested': s.strictObject({ conn: int(), reason: s.string() }),
   'socket.error': s.strictObject({ conn: int(), message: s.string() }),
   'socket.closed': s.strictObject({
     conn: int(),

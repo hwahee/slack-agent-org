@@ -120,6 +120,26 @@ describe('socket listener', () => {
     await until(() => fake.connections === 2);
   });
 
+  test('reconnect drops the line from this side and opens a new one at once', async () => {
+    const fake = fakeSlack();
+    let connections = 0;
+    await listen(
+      fake,
+      () => undefined,
+      () => (connections += 1),
+    );
+    expect(connections).toBe(1);
+
+    listener?.reconnect('sleep');
+    expect(listener?.connected()).toBe(false);
+    await until(() => connections === 2 && fake.connections === 2);
+    expect(listener?.connected()).toBe(true);
+
+    // The old socket closing late starts no third connection.
+    await Bun.sleep(50);
+    expect(fake.connections).toBe(2);
+  });
+
   test('says whether it is connected, and announces every (re)connection', async () => {
     const fake = fakeSlack();
     let connections = 0;

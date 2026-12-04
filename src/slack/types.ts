@@ -40,6 +40,12 @@ export interface SlackListener {
   start(onMessage: (event: SlackMessageEvent) => void, onConnected?: () => void): Promise<void>;
   /** Whether the ears are hearing right now. */
   connected(): boolean;
+  /**
+   * Drops the current connection and opens a new one, without waiting for the
+   * old one to close: after the machine slept it may be half-open — "connected"
+   * on this side while Slack no longer sends anything. `reason` is for the record.
+   */
+  reconnect(reason: string): void;
   stop(): Promise<void>;
 }
 
